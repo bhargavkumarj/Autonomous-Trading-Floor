@@ -1,11 +1,4 @@
-"""Model routing: turn a model id into something the OpenAI Agents SDK can run.
-
-Every provider here speaks the OpenAI Chat Completions wire format, so one
-``AsyncOpenAI`` client per provider — differing only in ``base_url`` and key — is
-enough to reach all of them. The SDK's native path is used for OpenAI's own
-models; everything else is wrapped in ``OpenAIChatCompletionsModel``.
-
-Routing is by the shape of the model id, so adding a provider is one clause:
+"""Model routing.
 
     "anthropic/claude-x"  ->  contains "/"        -> OpenRouter
     "deepseek-v4-flash"   ->  contains "deepseek" -> DeepSeek direct

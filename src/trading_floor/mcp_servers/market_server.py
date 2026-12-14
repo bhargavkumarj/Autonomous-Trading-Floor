@@ -1,11 +1,4 @@
-"""MCP server exposing a single price-lookup tool.
-
-Deliberately tiny. It exists so the trader has a market-data tool even with no
-market data vendor configured: without a Massive key this serves simulated
-prices, and with one the agent is handed Massive's own richer MCP server instead
-(see ``trading_floor.agents.mcp_registry``). Either way the agent's instructions
-and the rest of the system are unchanged — swapping the data source is a
-deployment decision, not a code change.
+"""MCP server for share prices, used when there is no Massive key.
 
     python -m trading_floor.mcp_servers.market_server
 """

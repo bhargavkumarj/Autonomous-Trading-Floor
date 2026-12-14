@@ -1,17 +1,6 @@
-"""MCP server exposing the broker to any MCP-speaking agent.
-
-Five tools that change state, and two *resources* that read it. The split
-matters: a tool is a verb the model chooses to invoke and pays a turn for; a
-resource is a named piece of context the client can fetch and put in front of the
-model before it starts thinking. The trader's opening position and strategy come
-in as resources, so the agent begins its run already knowing where it stands
-instead of spending two turns asking.
-
-Run standalone to inspect it:
+"""MCP server for trading accounts.
 
     python -m trading_floor.mcp_servers.accounts_server
-
-Or point the MCP Inspector at that command.
 """
 
 from __future__ import annotations

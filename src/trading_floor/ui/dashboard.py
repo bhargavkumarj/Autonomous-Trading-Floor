@@ -1,20 +1,7 @@
-"""The operator dashboard: four live panels, one per trader.
+"""Gradio dashboard with one panel per trader. Only reads the database.
 
-Reads the database directly, writes nothing. The trading floor is a separate
-process, so you can start, stop and restart this without touching a run in
-progress — and if it crashes, the traders keep trading.
-
-Two refresh rates, deliberately:
-
-* the **log panel** ticks twice a second, because the point of the dashboard is
-  watching an agent think in something close to real time;
-* everything else (valuation, chart, tables) ticks every two minutes, because
-  each refresh re-prices the whole portfolio, and doing that twice a second would
-  hammer the market data API for no benefit.
-
-The log tick also compares against the previous render and returns
-``gr.update()`` — a no-op — when nothing changed, so an idle floor costs almost
-nothing to display.
+Logs refresh twice a second. Everything else refreshes every two minutes, because
+it re-prices the whole portfolio.
 """
 
 from __future__ import annotations
@@ -34,8 +21,6 @@ DATA_REFRESH_SECONDS = 120
 
 
 class TraderPanel:
-    """The data behind one trader's column, re-read from the database on refresh."""
-
     def __init__(self, name: str, lastname: str, model_name: str) -> None:
         self.name = name
         self.lastname = lastname
@@ -96,7 +81,7 @@ class TraderPanel:
         return pd.DataFrame(transactions)
 
     def logs_html(self, previous: str | None = None):
-        """The tail of this trader's activity log, or a no-op if it is unchanged."""
+        """Returns a no-op update if the log has not changed."""
         lines = "".join(
             f"<span style='color:{LOG_COLORS.get(kind, Color.WHITE).value}'>"
             f"{timestamp} : [{kind}] {message}</span><br/>"
@@ -107,8 +92,6 @@ class TraderPanel:
 
 
 class TraderColumn:
-    """One trader's Gradio column and the timers that keep it live."""
-
     def __init__(self, panel: TraderPanel) -> None:
         self.panel = panel
 
@@ -167,7 +150,6 @@ class TraderColumn:
 
 
 def create_ui() -> gr.Blocks:
-    """The whole dashboard: one column per trader, side by side."""
     columns = [
         TraderColumn(TraderPanel(name, lastname, model_name))
         for name, lastname, model_name in zip(NAMES, LASTNAMES, SHORT_MODEL_NAMES)

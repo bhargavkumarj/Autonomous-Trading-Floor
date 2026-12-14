@@ -1,15 +1,10 @@
 """One entry point for every way of running the floor.
 
     trading-floor reset       wipe accounts and reinstall the opening strategies
-    trading-floor run         start the scheduler (this is the actual system)
-    trading-floor dashboard   the Gradio operator view
-    trading-floor api         the read-only JSON API for the web frontend
-    trading-floor doctor      check the environment before spending anything
-
-``doctor`` exists because the failure mode of a misconfigured MCP setup is
-horrible: a stdio server that cannot start dies silently inside the transport and
-the agent simply reports that a tool did not work. Checking for Node, uv and the
-keys up front turns twenty minutes of confusion into one line of output.
+    trading-floor run         start the scheduler
+    trading-floor dashboard   the Gradio dashboard
+    trading-floor api         the JSON API for the web frontend
+    trading-floor doctor      check keys, Node and uv
 """
 
 from __future__ import annotations
@@ -22,7 +17,6 @@ from trading_floor import config
 
 
 def _doctor() -> int:
-    """Report what is configured and what will silently degrade without it."""
     print("Trading Floor environment check\n")
 
     required = [("OPENAI_API_KEY", config.OPENAI_API_KEY, "the traders cannot run at all")]

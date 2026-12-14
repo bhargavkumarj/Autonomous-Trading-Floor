@@ -1,10 +1,4 @@
-"""The four opening strategies, and the reset that installs them.
-
-These are only the *starting* theses. Each trader can rewrite its own strategy
-through the ``change_strategy`` MCP tool, so after a few days of trading the text
-in the database is the agent's own, shaped by how its trades actually performed.
-Resetting puts these back and wipes the accounts.
-"""
+"""The opening strategies. Traders can change theirs later with ``change_strategy``."""
 
 from __future__ import annotations
 
@@ -52,7 +46,6 @@ OPENING_STRATEGIES = {"Warren": WARREN, "George": GEORGE, "Ray": RAY, "Cathie": 
 
 
 def reset_traders() -> None:
-    """Wipe every account back to its opening balance and original strategy."""
     for name, strategy in OPENING_STRATEGIES.items():
         Account.get(name).reset(strategy)
 

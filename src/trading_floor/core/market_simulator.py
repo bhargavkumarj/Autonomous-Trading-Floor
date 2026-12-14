@@ -1,9 +1,6 @@
 """Simulated share prices for when no market data API key is set.
 
-Generates a believable price for a ticker at a moment in time using smooth value
-noise. The price is fully determined by the ticker and the timestamp, so the same
-inputs always give the same price, and it wanders gently like a real stock rather
-than jumping around randomly.
+The same ticker and timestamp always give the same price.
 """
 
 import hashlib
@@ -16,19 +13,18 @@ OCTAVES = 5  # layers of noise, from a slow daily trend down to intraday wiggle
 
 
 def _seed(ticker: str) -> int:
-    """A stable integer derived from the ticker, repeatable across processes."""
+    """Stable across processes, unlike hash()."""
     digest = hashlib.sha256(ticker.upper().encode()).digest()
     return int.from_bytes(digest[:8], "big")
 
 
 def _lattice(seed: int, n: int) -> float:
-    """A repeatable pseudo-random value in [-1, 1] at integer point n."""
+    """Repeatable pseudo-random value in [-1, 1] at integer point n."""
     digest = hashlib.sha256(f"{seed}:{n}".encode()).digest()
     return int.from_bytes(digest[:4], "big") / 0xFFFFFFFF * 2 - 1
 
 
 def _noise(seed: int, x: float) -> float:
-    """Smoothly interpolated noise between the lattice points around x."""
     low = math.floor(x)
     t = x - low
     smooth = t * t * (3 - 2 * t)
@@ -36,7 +32,6 @@ def _noise(seed: int, x: float) -> float:
 
 
 def _wander(seed: int, x: float) -> float:
-    """Sum several octaves of noise for a natural trend-plus-wiggle shape."""
     total = 0.0
     normaliser = 0.0
     amplitude = 1.0
@@ -50,7 +45,6 @@ def _wander(seed: int, x: float) -> float:
 
 
 def simulated_price(ticker: str, when: datetime | None = None) -> float:
-    """Return a believable, smoothly varying share price for the ticker."""
     when = when or datetime.now(timezone.utc)
     seed = _seed(ticker)
     base = 20 + seed % 480

@@ -1,22 +1,8 @@
-"""Streaming agent traces into SQLite so a human can watch four agents at once.
+"""Writes agent traces to the ``logs`` table for the dashboard.
 
-The OpenAI Agents SDK emits traces and spans to its own dashboard. That is fine
-for debugging one run, and useless for an operator watching a floor: you cannot
-see, at a glance, that Cathie is mid-web-search while Ray is placing an order.
-So a ``TracingProcessor`` is registered that mirrors every span into the ``logs``
-table, and the dashboard tails it.
+A span knows its trace id but not its trader, so the name is put in the id:
 
-The one trick worth understanding is attribution. The processor is handed a span,
-which knows its trace id but not which trader produced it. So the trader's name is
-encoded *into* the trace id at creation time:
-
-    trace_warren0k3f9a2b...     ->  "warren"
-
-``make_trace_id`` writes ``trace_<name>0<random>`` and ``_owner`` reads back
-everything before the ``0``. It is a small hack, and it is the kind of thing worth
-being able to explain: the constraint is that trace ids must be 32 characters
-after the prefix and are the only field that survives from the caller down to the
-processor.
+    trace_warren0k3f9a2b...  ->  "warren"
 """
 
 from __future__ import annotations
@@ -29,12 +15,12 @@ from agents import Span, Trace, TracingProcessor
 from trading_floor.core.database import write_log
 
 ALPHANUM = string.ascii_lowercase + string.digits
-ID_LENGTH = 32  # the SDK requires exactly this many characters after "trace_"
-SEPARATOR = "0"  # not in the trader names, so it cannot appear inside one
+ID_LENGTH = 32  # required by the SDK
+SEPARATOR = "0"  # never appears in a trader's name
 
 
 def make_trace_id(tag: str) -> str:
-    """A trace id of the form ``trace_<tag>0<random>``, 32 chars after the prefix."""
+    """``trace_<tag>0<random>``, 32 chars after the prefix."""
     tagged = tag + SEPARATOR
     if len(tagged) > ID_LENGTH:
         raise ValueError(f"Trace tag {tag!r} is too long to encode in a trace id.")
@@ -43,13 +29,12 @@ def make_trace_id(tag: str) -> str:
 
 
 def _owner(trace_or_span: Trace | Span) -> str | None:
-    """The trader name encoded in a trace id, or None for a trace we did not tag."""
+    """The trader's name, or None if the trace is not one of ours."""
     body = trace_or_span.trace_id.split("_", 1)[-1]
     return body.split(SEPARATOR)[0] if SEPARATOR in body else None
 
 
 def _describe(span: Span, verb: str) -> tuple[str, str]:
-    """A span's (type, human-readable line) for the log."""
     data = span.span_data
     kind = data.type if data else "span"
     parts = [verb]
@@ -65,8 +50,6 @@ def _describe(span: Span, verb: str) -> tuple[str, str]:
 
 
 class SQLiteLogTracer(TracingProcessor):
-    """Mirror every trace and span for a tagged trader into the ``logs`` table."""
-
     def on_trace_start(self, trace: Trace) -> None:
         if name := _owner(trace):
             write_log(name, "trace", f"Started: {trace.name}")
@@ -84,7 +67,7 @@ class SQLiteLogTracer(TracingProcessor):
             write_log(name, *_describe(span, "Ended"))
 
     def force_flush(self) -> None:
-        """Nothing is buffered: every span is written synchronously."""
+        """Nothing is buffered."""
 
     def shutdown(self) -> None:
-        """Nothing to release: connections are per-write and already closed."""
+        """Nothing to close."""

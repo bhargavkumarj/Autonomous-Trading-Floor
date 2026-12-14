@@ -1,12 +1,3 @@
-"""Tests for the price simulator.
-
-The simulator is what lets this project run with no market data vendor at all,
-and its whole value rests on two properties: it is *deterministic* (the same
-ticker at the same instant always gives the same price, so a run is reproducible
-and the tests below are not flaky) and it *drifts* rather than jumping (so an
-agent that reasons about a trend is reasoning about something real-shaped).
-"""
-
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -38,7 +29,6 @@ def test_prices_are_positive_and_plausible() -> None:
 
 
 def test_prices_drift_rather_than_jump() -> None:
-    """Ten minutes apart should be a nudge, not a new price."""
     later = simulated_price("AAPL", WHEN + timedelta(minutes=10))
     now = simulated_price("AAPL", WHEN)
     assert later != now

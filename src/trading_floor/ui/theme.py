@@ -1,4 +1,4 @@
-"""Styling for the Gradio operator dashboard."""
+"""Colours and CSS for the dashboard."""
 
 from __future__ import annotations
 
@@ -6,8 +6,6 @@ from enum import Enum
 
 
 class Color(Enum):
-    """Log line colours, keyed by span type."""
-
     RED = "#dd0000"
     GREEN = "#00dd00"
     YELLOW = "#dddd00"
@@ -17,9 +15,6 @@ class Color(Enum):
     WHITE = "#87CEEB"
 
 
-#: Span type -> colour. Reading a panel then tells you what kind of work is
-#: happening without reading the words: green is tool calls, yellow is the model
-#: thinking, red is money moving.
 LOG_COLORS = {
     "trace": Color.WHITE,
     "agent": Color.CYAN,
@@ -37,7 +32,7 @@ CSS = """
 footer { display: none !important; }
 """
 
-#: Force dark mode: this dashboard is meant to be left up on a second screen.
+# force dark mode
 JS = """
 function refresh() {
     const url = new URL(window.location);

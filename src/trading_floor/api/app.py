@@ -1,10 +1,4 @@
-"""Read-only HTTP API over the trading floor.
-
-The Gradio dashboard reads the database in-process; this serves the same data as
-JSON so a decoupled frontend can render it without importing any Python. Strictly
-read-only by design — the trading floor is the only writer, and the API is a
-window onto it, not a second way in. That also means it can be exposed without
-worrying that a stray request moves money.
+"""Read-only JSON API for the web frontend.
 
     uvicorn trading_floor.api.app:app --port 8000
 """
@@ -19,7 +13,7 @@ from trading_floor.core.accounts import Account
 from trading_floor.core.database import read_log
 from trading_floor.floor import LASTNAMES, NAMES, SHORT_MODEL_NAMES
 
-#: Log line colours, mirroring the Gradio dashboard so both frontends look alike.
+# same colours as the Gradio dashboard
 LOG_COLORS = {
     "trace": "#87CEEB",
     "agent": "#00dddd",
@@ -40,14 +34,13 @@ app = FastAPI(title="Trading Floor", version="1.0.0")
 
 
 def average_cost(account: Account, symbol: str) -> float:
-    """Mean price paid across this symbol's buys, for per-holding unrealised profit."""
+    """Mean price paid across this symbol's buys."""
     buys = [t for t in account.transactions if t.symbol == symbol and t.quantity > 0]
     bought = sum(t.quantity for t in buys)
     return sum(t.price * t.quantity for t in buys) / bought if bought else 0.0
 
 
 def holdings_detail(account: Account) -> list[dict]:
-    """Holdings enriched with live price, market value and unrealised profit."""
     details = []
     for symbol, quantity in account.holdings.items():
         price = market.get_share_price(symbol)

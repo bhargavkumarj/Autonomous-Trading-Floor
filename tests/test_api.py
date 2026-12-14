@@ -1,11 +1,3 @@
-"""Tests for the read-only HTTP API.
-
-Uses FastAPI's TestClient, so no server is started and no model is called. The
-point of these is contract stability: the TypeScript frontend is a separate
-codebase that cannot be type-checked against Python, so these tests are the only
-thing standing between a field rename here and a blank dashboard there.
-"""
-
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
@@ -63,7 +55,7 @@ def test_holdings_are_enriched_with_valuation() -> None:
     assert holding["symbol"] == "AAPL"
     assert holding["quantity"] == 3
     assert holding["market_value"] > 0
-    # Bought this instant, so the spread is the entire loss so far.
+    # just bought, so the only loss is the spread
     assert holding["unrealized_pnl"] < 0
 
 

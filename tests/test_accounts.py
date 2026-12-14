@@ -1,12 +1,3 @@
-"""Tests for the broker.
-
-These are the tests that matter most in the whole project: this is the layer that
-tells an LLM "no". If the guards here are wrong, a hallucinating agent can spend
-money it does not have, and no amount of prompt engineering upstream will catch
-it. None of these tests call a model or hit a network — the broker is
-deliberately plain Python, and that is exactly what makes it testable.
-"""
-
 from __future__ import annotations
 
 import json
@@ -60,7 +51,7 @@ def test_selling_more_than_held_is_refused(account: Account) -> None:
 
 
 def test_non_positive_quantities_are_refused(account: Account) -> None:
-    """A negative buy would otherwise be a sale that skips the holdings check."""
+    """A negative buy would skip the holdings check."""
     with pytest.raises(ValueError):
         account.buy_shares("AAPL", 0, "nothing")
     with pytest.raises(ValueError):
@@ -88,7 +79,6 @@ def test_withdrawing_more_than_the_balance_is_refused(account: Account) -> None:
 
 
 def test_profit_and_loss_ignores_deposits(account: Account) -> None:
-    """A deposit is not a gain: P&L measures trading, not funding."""
     account.buy_shares("AAPL", 2, "position")
     before = account.calculate_profit_loss()
     account.deposit(5_000)

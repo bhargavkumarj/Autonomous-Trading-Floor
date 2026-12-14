@@ -1,13 +1,7 @@
-"""The floor itself: who trades, and the scheduler that keeps them trading.
+"""The four traders and the scheduler that runs them.
 
-Four traders, each an homage to a real investor and each given a genuinely
-different thesis. That is not decoration — it is the experiment. Same tools, same
-market, same broker; only the strategy prompt differs. Watching value investing
-diverge from macro trading over a week is the thing this project actually
-demonstrates, and it is why the equity curves are worth plotting side by side.
-
-With ``USE_MANY_MODELS=true`` each trader also runs on a different frontier
-model, and the floor becomes a head-to-head model comparison as well.
+They share the same tools and market; only the strategy differs. With
+``USE_MANY_MODELS=true`` each one also uses a different model.
 """
 
 from __future__ import annotations
@@ -41,7 +35,6 @@ else:
 
 
 def create_traders() -> list[Trader]:
-    """The four traders, freshly constructed. State lives in the database, not here."""
     return [
         Trader(name, lastname, model_name)
         for name, lastname, model_name in zip(NAMES, LASTNAMES, MODEL_NAMES)
@@ -49,18 +42,11 @@ def create_traders() -> list[Trader]:
 
 
 async def run_one_cycle(traders: list[Trader]) -> None:
-    """Run every trader once, concurrently.
-
-    ``gather`` and not a loop: each trader spends most of its cycle waiting on a
-    model or a web search, so four run in roughly the time of one. Each trader's
-    ``run()`` swallows its own exceptions, so ``gather`` cannot be torn down by a
-    single failure.
-    """
+    """Run every trader once, concurrently."""
     await asyncio.gather(*(trader.run() for trader in traders))
 
 
 async def run_once() -> None:
-    """Run a single scheduled cycle across all traders."""
     add_trace_processor(SQLiteLogTracer())
     traders = create_traders()
     logger.info("Trading floor single cycle starting: %d traders (%s)", len(traders), ", ".join(NAMES))
@@ -72,7 +58,6 @@ async def run_once() -> None:
 
 
 async def run_forever() -> None:
-    """The scheduler loop: trade, sleep, repeat, until interrupted."""
     add_trace_processor(SQLiteLogTracer())
     traders = create_traders()
     logger.info("Trading floor starting: %d traders, every %d minutes", len(traders), RUN_EVERY_N_MINUTES)

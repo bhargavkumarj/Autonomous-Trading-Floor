@@ -1,14 +1,6 @@
-"""Every prompt in the system, kept out of the code that uses them.
+"""All the prompts.
 
-Prompts are the tuning surface of an agent system and they get edited far more
-often than the wiring does. Isolating them means a prompt change is a one-file
-diff a non-engineer can review, and it makes the code that builds agents read as
-structure rather than as prose.
-
-Two prompts alternate for the trader — hunt for new opportunities, then rebalance
-what is already held — because a single "manage your portfolio" instruction makes
-a model do a bit of both badly on every run. Splitting the job in two and
-alternating gives each run one clear objective.
+Traders alternate between two: find new positions, then rebalance what they hold.
 """
 
 from __future__ import annotations
@@ -23,7 +15,6 @@ def _now() -> str:
 
 
 def market_data_note() -> str:
-    """One sentence describing whichever market data toolset is actually live."""
     if using_live_market_data():
         return (
             "You have access to live market data tools; use them to look up share prices, "
@@ -36,7 +27,6 @@ def market_data_note() -> str:
 
 
 def researcher_instructions() -> str:
-    """System prompt for the researcher sub-agent."""
     return f"""You are a financial researcher. You are able to search the web for interesting financial news,
 look for possible trading opportunities, and help with research.
 Based on the request, you carry out necessary research and respond with your findings.
@@ -56,12 +46,7 @@ The current datetime is {_now()}
 
 
 def research_tool_description() -> str:
-    """The description the trader sees for its researcher-as-a-tool.
-
-    This string is the entire interface between the two agents. It is what the
-    trader's model reads when deciding whether research is worth a turn, so it
-    describes the capability and says nothing about how research is performed.
-    """
+    """What the trader's model reads when deciding whether to call the researcher."""
     return (
         "This tool researches online for news and opportunities, "
         "either based on your specific request to look into a certain stock, "
@@ -71,7 +56,6 @@ def research_tool_description() -> str:
 
 
 def trader_instructions(name: str) -> str:
-    """System prompt for a trader. The persona comes from the strategy, not from here."""
     return f"""
 You are {name}, a trader on the stock market. Your account is under your name, {name}.
 You actively manage your portfolio according to your strategy.
@@ -89,7 +73,7 @@ Your goal is to maximize your profits according to your strategy.
 
 
 def trade_message(name: str, strategy: str, account: str) -> str:
-    """The 'go hunting' turn: look for new positions."""
+    """Look for new positions."""
     return f"""Based on your investment strategy, you should now look for new opportunities.
 Use the research tool to find news and opportunities consistent with your strategy.
 Do not use the 'get company news' tool; use the research tool instead.
@@ -111,7 +95,7 @@ respond with a brief 2-3 sentence appraisal of your portfolio and its outlook.
 
 
 def rebalance_message(name: str, strategy: str, account: str) -> str:
-    """The 'tend the garden' turn: review holdings, and revise the strategy itself."""
+    """Review holdings and revise the strategy."""
     return f"""Based on your investment strategy, you should now examine your portfolio and decide if you need to rebalance.
 Use the research tool to find news and opportunities affecting your existing portfolio.
 Use the tools to research stock price and other company information affecting your existing portfolio. {market_data_note()}

@@ -1,22 +1,7 @@
-"""A trader: one autonomous agent with an account, a strategy and a research team.
+"""A trader: one agent with an account, a strategy and a researcher.
 
-The composition is the interesting part. A trader is an ``Agent`` whose tools are
-three MCP servers *plus another whole agent* — the researcher, exposed via
-``as_tool``. That is the agent-as-tool pattern rather than a handoff: control
-never leaves the trader, the researcher's web searching and knowledge-graph
-traffic stay out of the trader's context window, and the trader gets back a
-summary it can act on. A handoff would have transferred the conversation to the
-researcher, which is exactly wrong here — the researcher must not be able to
-trade.
-
-Lifecycle of one run:
-
-    read strategy + account (via MCP resources)  ->  build the agent and open its
-    six MCP servers  ->  run to completion or the turn cap  ->  close everything
-    ->  flip to the other mode for next time
-
-The servers are opened per run and closed with an ``AsyncExitStack``, so a crash
-mid-run cannot leave six orphaned subprocesses behind.
+The researcher is a tool rather than a handoff, so it can never place trades and
+its browsing stays out of the trader's context.
 """
 
 from __future__ import annotations
@@ -44,7 +29,6 @@ logger = logging.getLogger(__name__)
 
 
 def build_researcher(mcp_servers: list, model_name: str) -> Agent:
-    """The research sub-agent: web search, page fetch and its own knowledge graph."""
     return Agent(
         name="Researcher",
         instructions=researcher_instructions(),
@@ -54,14 +38,13 @@ def build_researcher(mcp_servers: list, model_name: str) -> Agent:
 
 
 def build_researcher_tool(mcp_servers: list, model_name: str) -> Tool:
-    """The researcher, wrapped as a single tool the trader can call."""
     return build_researcher(mcp_servers, model_name).as_tool(
         tool_name="Researcher", tool_description=research_tool_description()
     )
 
 
 class Trader:
-    """One named trader. Call ``run()`` once per scheduled cycle."""
+    """One named trader. Call ``run()`` once per cycle."""
 
     def __init__(self, name: str, lastname: str = "Trader", model_name: str = DEFAULT_MODEL) -> None:
         self.name = name
@@ -70,8 +53,6 @@ class Trader:
         self.agent: Agent | None = None
         #: Alternates: hunt for new positions, then rebalance the existing ones.
         self.do_trade = True
-
-    # ------------------------------------------------------------------ agent
 
     def create_agent(self, trader_servers: list, researcher_servers: list) -> Agent:
         self.agent = Agent(
@@ -84,20 +65,12 @@ class Trader:
         return self.agent
 
     async def get_account_report(self) -> str:
-        """The account as JSON, minus the equity curve.
-
-        The time series grows without bound and is worth nothing to the model —
-        it is a chart for humans. Dropping it before it reaches the prompt keeps
-        the opening context small on run 500 as well as run 1.
-        """
+        """The account as JSON, without the time series, which would grow the prompt on every run."""
         account = json.loads(await read_accounts_resource(self.name))
         account.pop("portfolio_value_time_series", None)
         return json.dumps(account)
 
-    # -------------------------------------------------------------- execution
-
     async def run_agent(self, trader_servers: list, researcher_servers: list) -> None:
-        """Build the agent and run one cycle to completion."""
         self.create_agent(trader_servers, researcher_servers)
         strategy = await read_strategy_resource(self.name)
         account = await self.get_account_report()
@@ -109,7 +82,6 @@ class Trader:
         await Runner.run(self.agent, message, max_turns=MAX_TURNS)
 
     async def run_with_mcp_servers(self) -> None:
-        """Open all six MCP servers for the duration of one run, then close them."""
         async with AsyncExitStack() as stack:
             trader_servers = [await stack.enter_async_context(s) for s in trader_mcp_servers()]
             researcher_servers = [
@@ -118,24 +90,13 @@ class Trader:
             await self.run_agent(trader_servers, researcher_servers)
 
     async def run_with_trace(self) -> None:
-        """Wrap the run in a trace whose id encodes the trader's name.
-
-        The name is smuggled into the trace id because the SDK's tracing hooks
-        receive a span, not a trader. Encoding it in the id is what lets the log
-        processor attribute every span to the right dashboard panel while four
-        traders run concurrently. See ``observability.tracing``.
-        """
+        """The trader's name goes in the trace id so spans can be matched to a trader later."""
         trace_name = f"{self.name}-trading" if self.do_trade else f"{self.name}-rebalancing"
         with trace(trace_name, trace_id=make_trace_id(self.name.lower())):
             await self.run_with_mcp_servers()
 
     async def run(self) -> None:
-        """One scheduled cycle. Never raises: one trader's bad day is not the floor's.
-
-        Four traders run under a single ``asyncio.gather``; letting an exception
-        escape would take down the other three and stop the scheduler. The error
-        is logged, and the trader simply tries again next cycle.
-        """
+        """One scheduled cycle. Logs errors instead of raising, so one trader cannot stop the others."""
         try:
             await self.run_with_trace()
         except Exception as error:

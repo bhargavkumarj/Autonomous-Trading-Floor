@@ -1,9 +1,4 @@
-"""MCP server that sends a push notification to the operator's phone.
-
-The floor runs unattended, so this is how it reaches a human: each trader ends
-its run by summarising what it did and pushing it. With no Pushover credentials
-configured the tool degrades to logging rather than failing, because a missing
-notification channel is not a reason to fail a completed trade.
+"""MCP server that sends push notifications through Pushover.
 
     python -m trading_floor.mcp_servers.push_server
 """
@@ -44,8 +39,7 @@ def push(args: PushArgs) -> str:
         )
         response.raise_for_status()
     except requests.RequestException as error:
-        # Reported back to the agent rather than raised: the trades already
-        # happened, and a failed notification must not fail the run.
+        # the trades already happened, so a failed push should not fail the run
         logger.warning("Push notification failed: %s", error)
         return f"Push notification failed: {error}"
     return "Push notification sent"
